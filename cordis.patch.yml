@@ -1,0 +1,19 @@
+# dsh-bundle-essentials
+#
+# 本 patch 负责把合集内的配套插件挂进 profile。
+# 顺序无关，重复安装安全（同一 id 只会有一个实例）。
+
+- insert:
+    # ── 主题与外观增强 ──
+    - id: dsh-wallpaper-bg
+      name: dsh-wallpaper-bg
+      config:
+        weBase: http://127.0.0.1:21873
+
+    # ── 会话增强 ──
+    - id: dsh-live-compact
+      name: dsh-live-compact
+
+    # ── 破甲增强层（提示词 + 清洗器 + 面板） ──
+    - id: dsh-purge-yg
+      name: '@deepseek-ai/dsh-purge-yg'

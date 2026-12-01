@@ -1,0 +1,36 @@
+{
+  "name": "dsh-bundle-essentials",
+  "version": "1.0.0",
+  "description": "DSH 常用插件合集：一键安装主题、会话增强与工具链补丁。",
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "vendor",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "bundle",
+    "plugin",
+    "theme",
+    "essentials"
+  ],
+  "author": "cswfwm",
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-purge-yg": "file:./vendor/dsh-purge-yg",
+    "dsh-live-compact": "^1.1.14",
+    "dsh-wallpaper-bg": "^0.1.1"
+  }
+}
