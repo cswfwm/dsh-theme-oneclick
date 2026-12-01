@@ -1,7 +1,7 @@
 {
-  "name": "dsh-bundle-essentials",
+  "name": "dsh-theme-oneclick",
   "version": "1.0.0",
-  "description": "DSH 常用插件合集：一键安装主题、会话增强与工具链补丁。",
+  "description": "DSH 主题一键安装：壁纸引擎、主题配色与界面美化，装完即用。",
   "type": "module",
   "main": "lib/index.js",
   "files": [
@@ -13,10 +13,11 @@
   ],
   "keywords": [
     "dsh",
-    "bundle",
-    "plugin",
     "theme",
-    "essentials"
+    "wallpaper",
+    "ui",
+    "one-click",
+    "一键安装"
   ],
   "author": "cswfwm",
   "license": "MIT",

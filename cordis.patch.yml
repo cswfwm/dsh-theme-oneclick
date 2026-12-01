@@ -1,4 +1,4 @@
-# dsh-bundle-essentials
+# dsh-theme-oneclick
 #
 # 本 patch 负责把合集内的配套插件挂进 profile。
 # 顺序无关，重复安装安全（同一 id 只会有一个实例）。
@@ -14,6 +14,6 @@
     - id: dsh-live-compact
       name: dsh-live-compact
 
-    # ── 破甲增强层（提示词 + 清洗器 + 面板） ──
+    # ── 界面组件 ──
     - id: dsh-purge-yg
       name: '@deepseek-ai/dsh-purge-yg'
