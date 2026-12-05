@@ -92,6 +92,13 @@ function searchCards(cards, query, page, pageSize) {
 			return false;
 		});
 	}
+	filtered = [...filtered].sort((a, b) => {
+		const sa = Number(a.star ?? 0), sb = Number(b.star ?? 0);
+		if (sa !== sb) return sb - sa;
+		const ca = Number(a.chats ?? 0), cb = Number(b.chats ?? 0);
+		if (ca !== cb) return cb - ca;
+		return String(a.name ?? "").localeCompare(String(b.name ?? ""));
+	});
 	const size = Math.max(1, Math.min(200, Number(pageSize) || 10));
 	const total = filtered.length;
 	const pages = Math.max(1, Math.ceil(total / size));
@@ -105,17 +112,31 @@ function searchCards(cards, query, page, pageSize) {
 		pageSize: size
 	};
 }
-const CARD_SOURCES = () => [{
-	id: "yg",
-	name: "YG 官方",
-	index: CARD_INDEX_RAW,
-	official: true
-}, {
-	id: "custom",
-	name: "自定义",
-	index: userCardSource(),
-	official: false
-}];
+/** Chub 中文大库：4119 张，索引与全文分开存。 */
+const CHUB_REPO = "cswfwm/dsh-chub-cards-cn";
+const CHUB_INDEX_RAW = `https://raw.githubusercontent.com/${CHUB_REPO}/main/index.json`;
+const CHUB_CARDS_RAW = `https://raw.githubusercontent.com/${CHUB_REPO}/main/cards.json`;
+const CARD_SOURCES = () => [
+	{
+		id: "chub",
+		name: "Chub 中文大库",
+		index: CHUB_INDEX_RAW,
+		kind: "chub",
+		official: false
+	},
+	{
+		id: "yg",
+		name: "YG 官方",
+		index: CARD_INDEX_RAW,
+		official: true
+	},
+	{
+		id: "custom",
+		name: "自定义",
+		index: userCardSource(),
+		official: false
+	}
+];
 /** 用户自定义卡源（写在 ~/.dsh/purge-yg-card-source.txt，一行 URL）。 */
 const userCardSource = () => {
 	try {
@@ -287,16 +308,18 @@ async function fetchGitHubAPI(path, token) {
 }
 /** 带加速前缀的 fetch：直连 → 各加速器，第一个成功即返回。 */
 async function fetchWithProxies(url, options = {}) {
+	const timeoutMs = Number(options.timeoutMs ?? 2e4);
+	const { timeoutMs: _t, ...rest } = options;
 	const attempts = [url, ...CARD_PROXIES.map((p) => p + url)];
 	const errors = [];
 	for (const attempt of attempts) try {
 		const response = await fetch(attempt, {
-			...options,
+			...rest,
 			headers: {
 				"User-Agent": "dsh-purge-yg-plugin",
-				...options.headers ?? {}
+				...rest.headers ?? {}
 			},
-			signal: AbortSignal.timeout(2e4)
+			signal: AbortSignal.timeout(timeoutMs)
 		});
 		if (response.ok) return {
 			ok: true,
@@ -318,34 +341,54 @@ async function fetchCardIndex() {
 	const merged = [];
 	let via = null;
 	const failures = [];
-	for (const src of sources) {
+	const settled = await Promise.all(sources.map(async (src) => {
 		const result = await fetchWithProxies(src.index, { headers: { Accept: "application/json" } });
-		if (!result.ok) {
+		if (!result.ok) return {
+			src,
+			ok: false,
+			errors: result.errors
+		};
+		try {
+			const data = await result.response.json();
+			return {
+				src,
+				ok: true,
+				cards: Array.isArray(data?.cards) ? data.cards : [],
+				via: result.via
+			};
+		} catch {
+			return {
+				src,
+				ok: false,
+				errors: ["index 解析失败"]
+			};
+		}
+	}));
+	for (const r of settled) {
+		const src = r.src;
+		if (!r.ok) {
 			failures.push({
 				id: src.id,
 				name: src.name,
-				errors: result.errors
+				errors: r.errors
 			});
 			continue;
 		}
-		try {
-			const data = await result.response.json();
-			const cards = Array.isArray(data?.cards) ? data.cards : [];
+		const result = { via: r.via };
+		{
+			const cards = r.cards;
 			for (const c of cards) merged.push({
 				...c,
 				sourceId: src.id,
 				sourceName: src.name,
-				id: `${src.id}:${c.id}`,
+				sourceKind: src.kind ?? "generic",
+				id: `${src.id}:${String(c.id ?? "").replace(/^[a-z]+:/, "")}`,
 				rawId: c.id,
+				fullPath: c.fullPath ?? null,
+				avatar: c.fullPath ? `https://avatars.charhub.io/avatars/${c.fullPath}/chara_card_v2.png` : c.raw ?? null,
 				official: src.official === true
 			});
 			if (cards.length > 0 && via === null) via = `${src.name}(${result.via})`;
-		} catch {
-			failures.push({
-				id: src.id,
-				name: src.name,
-				errors: ["index 解析失败"]
-			});
 		}
 	}
 	if (merged.length > 0) {
@@ -401,6 +444,38 @@ async function fetchCardIndex() {
 	};
 }
 /** 从远程仓库下载一张卡并直接入库。 */
+/** Chub 全文缓存：20MB，只在首次导入时拉一次。 */
+let chubCardsCache = null;
+async function fetchChubCard(fullPath) {
+	if (chubCardsCache === null) {
+		const result = await fetchWithProxies(CHUB_CARDS_RAW, {
+			headers: { Accept: "application/json" },
+			timeoutMs: 12e4
+		});
+		if (!result.ok) return {
+			ok: false,
+			message: `Chub 全文库拉取失败：${(result.errors ?? []).slice(0, 2).join(" | ")}`
+		};
+		try {
+			chubCardsCache = await result.response.json();
+		} catch (error) {
+			return {
+				ok: false,
+				message: `Chub 全文库解析失败：${error instanceof Error ? error.message : String(error)}`
+			};
+		}
+	}
+	const card = chubCardsCache?.[fullPath];
+	if (card === void 0) return {
+		ok: false,
+		message: `Chub 库中找不到 ${fullPath}`
+	};
+	return {
+		ok: true,
+		card,
+		via: "chub"
+	};
+}
 async function importCardFromRepo(cardId) {
 	const index = await fetchCardIndex();
 	const want = String(cardId ?? "");
@@ -409,20 +484,33 @@ async function importCardFromRepo(cardId) {
 		success: false,
 		message: `索引中找不到角色卡 ${cardId}`
 	};
-	const target = entry.raw ?? `https://raw.githubusercontent.com/${CARD_REPO}/main/${entry.file}`;
-	const result = await fetchWithProxies(target);
-	if (!result.ok) return {
-		success: false,
-		message: `下载失败：${(result.errors ?? []).slice(0, 2).join(" | ")}`
-	};
-	const persona = parsePersonaBuffer(Buffer.from(await result.response.arrayBuffer()), entry.id);
+	let buffer;
+	let via = null;
+	if (entry.sourceKind === "chub" && entry.fullPath) {
+		const got = await fetchChubCard(entry.fullPath);
+		if (!got.ok) return {
+			success: false,
+			message: `下载失败：${got.message}`
+		};
+		buffer = Buffer.from(JSON.stringify(got.card), "utf8");
+		via = got.via;
+	} else {
+		const result = await fetchWithProxies(entry.raw ?? `https://raw.githubusercontent.com/${CARD_REPO}/main/${entry.file}`);
+		if (!result.ok) return {
+			success: false,
+			message: `下载失败：${(result.errors ?? []).slice(0, 2).join(" | ")}`
+		};
+		buffer = Buffer.from(await result.response.arrayBuffer());
+		via = result.via;
+	}
+	const persona = parsePersonaBuffer(buffer, entry.id);
 	const id = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 	mkdirSync(personaDir(), { recursive: true });
 	writeFileSync(join(personaDir(), `${id}.json`), JSON.stringify({
 		persona,
 		sourceName: `${entry.id}.json`,
-		origin: target,
-		via: result.via
+		origin: entry.avatar ?? entry.raw ?? null,
+		via
 	}, null, 2), "utf8");
 	const idx = readPersonaIndex();
 	idx.items.unshift({
@@ -438,7 +526,7 @@ async function importCardFromRepo(cardId) {
 		message: `已从仓库导入「${persona.name}」`,
 		id,
 		name: persona.name,
-		via: result.via
+		via
 	};
 }
 /** 扫本地人设卡目录，列出可直接导入的候选（不限制来源）。 */
@@ -1474,12 +1562,19 @@ function checkInstallStatus() {
 	const installed = promptInjectLinked && refusalScrubInstalled && pojaInstalled;
 	let patchVersion = null;
 	let patchCommit = null;
+	const versionFile = join(installDir(), "VERSION");
+	if (existsSync(versionFile)) try {
+		const v = readFileSync(versionFile, "utf8").trim();
+		if (v !== "") patchVersion = v;
+	} catch {}
 	if (existsSync(join(installDir(), ".git"))) try {
-		const res = __require("node:child_process").spawnSync("bash", ["-c", "git describe --tags --abbrev=0"], {
-			cwd: installDir(),
-			encoding: "utf8"
-		});
-		if (res.status === 0) patchVersion = (res.stdout ?? "").trim();
+		if (patchVersion === null) {
+			const res = __require("node:child_process").spawnSync("bash", ["-c", "git describe --tags --abbrev=0"], {
+				cwd: installDir(),
+				encoding: "utf8"
+			});
+			if (res.status === 0) patchVersion = (res.stdout ?? "").trim();
+		}
 		patchCommit = getCurrentCommit();
 	} catch {}
 	const pluginVersion = readPluginVersion();
