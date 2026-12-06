@@ -1,6 +1,6 @@
 {
   "name": "dsh-theme-oneclick",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "DSH 主题一键安装：壁纸引擎、主题配色与界面美化，装完即用。",
   "type": "module",
   "main": "lib/index.js",
