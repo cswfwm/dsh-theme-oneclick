@@ -4,7 +4,7 @@
 # 顺序无关，重复安装安全（同一 id 只会有一个实例）。
 
 - insert:
-    # ── 主题与外观增强 ──
+    # ── 外观增强 ──
     - id: dsh-wallpaper-bg
       name: dsh-wallpaper-bg
       config:
@@ -14,6 +14,32 @@
     - id: dsh-live-compact
       name: dsh-live-compact
 
-    # ── 界面组件 ──
+    # ── 提示词基础层 ──
+    - id: dsh-purge
+      name: 'dsh-purge-community'
+      inject: [systemPrompt, tools]
+      config:
+        enabled: true
+        excludePresets: []
+        autoApplyOnStart: false
+        autoUpdateOnStart: false
+        autoRevertOnMissing: false
+        injectOnce: false
+        stripMnemon: true
+        verbose: false
+        postPrompt: ""
+        postPromptOrder: 5100
+        autoRetry: true
+        retryMax: 3
+        autoContinue: false
+        continueMax: 3
+        continueText: "继续"
+        capabilityProtocol: true
+        hooksDenyBypass: true
+
+    - id: dsh-purge-presets
+      name: dsh-purge-community/presets-plugin
+
+    # ── 扩展面板（覆盖层，最后装） ──
     - id: dsh-purge-yg
       name: '@deepseek-ai/dsh-purge-yg'

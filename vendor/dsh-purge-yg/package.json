@@ -35,10 +35,6 @@
   "dependencies": {
     "zod": "^3.22.0"
   },
-  "devDependencies": {
-    "@deepseek-ai/tsdown-config": "workspace:*",
-    "typescript": "^5.3.0"
-  },
   "engines": {
     "node": ">=20.0.0"
   },

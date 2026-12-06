@@ -1,6 +1,6 @@
 {
   "name": "dsh-theme-oneclick",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "description": "DSH 主题一键安装：壁纸引擎、主题配色与界面美化，装完即用。",
   "type": "module",
   "main": "lib/index.js",
@@ -32,6 +32,7 @@
   "dependencies": {
     "@deepseek-ai/dsh-purge-yg": "file:./vendor/dsh-purge-yg",
     "dsh-live-compact": "^1.1.14",
+    "dsh-purge-community": "file:./vendor/dsh-purge-community",
     "dsh-wallpaper-bg": "^0.1.1"
   }
 }
